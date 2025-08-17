@@ -1,0 +1,348 @@
+import React, { useState, useEffect } from 'react';
+
+const PsychologicalBalanceGame = () => {
+  const [water, setWater] = useState(0);
+  const [soil, setSoil] = useState(0);
+  const [concrete, setConcrete] = useState(0);
+  const [sun, setSun] = useState(0);
+  const [currentThought, setCurrentThought] = useState('');
+  const [thoughts, setThoughts] = useState([]);
+  const [plantState, setPlantState] = useState('seed');
+
+  // Calculate plant health and state based on balance
+  useEffect(() => {
+    const effectiveSoil = Math.max(0, soil - concrete); // Concrete blocks soil
+    const total = water + effectiveSoil + sun;
+    
+    if (total === 0) {
+      setPlantState('seed');
+      return;
+    }
+
+    // Calculate ratios based on effective soil
+    const waterRatio = water / total;
+    const soilRatio = effectiveSoil / total;
+    const sunRatio = sun / total;
+
+    // Ideal balance is roughly equal thirds
+    const idealRatio = 1/3;
+    const tolerance = 0.15; // Allow some deviation
+
+    // Check for concrete blocking growth
+    if (concrete > soil && concrete > 2) {
+      setPlantState('blocked');
+    }
+    // Plant needs soil to grow at all
+    else if (effectiveSoil === 0 && total > 0) {
+      setPlantState('floating');
+    }
+    // Three main problem states
+    else if (water > 3 && effectiveSoil < 2) {
+      setPlantState('rotting');
+    } else if ((sun > 3 && water < 2) || (effectiveSoil > 4 && water < 1) || (sun > 4 && effectiveSoil < 1)) {
+      setPlantState('barren');
+    } else if (Math.abs(waterRatio - idealRatio) < tolerance && 
+               Math.abs(soilRatio - idealRatio) < tolerance && 
+               Math.abs(sunRatio - idealRatio) < tolerance && 
+               total >= 6) {
+      setPlantState('thriving');
+    } else if (total >= 3 && effectiveSoil >= 1) {
+      setPlantState('growing');
+    } else if (effectiveSoil >= 1) {
+      setPlantState('sprouting');
+    }
+  }, [water, soil, concrete, sun]);
+
+  const addThought = (category) => {
+    if (!currentThought.trim()) return;
+
+    const newThought = {
+      text: currentThought,
+      category: category,
+      timestamp: Date.now()
+    };
+
+    setThoughts(prev => [newThought, ...prev.slice(0, 4)]); // Keep last 5 thoughts
+    
+    // Add to appropriate meter
+    if (category === 'water') setWater(prev => prev + 1);
+    else if (category === 'soil') setSoil(prev => prev + 1);
+    else if (category === 'concrete') setConcrete(prev => prev + 1);
+    else if (category === 'sun') setSun(prev => prev + 1);
+
+    setCurrentThought('');
+  };
+
+  const deleteThought = (index) => {
+    const thoughtToDelete = thoughts[index];
+    
+    // Remove from appropriate meter
+    if (thoughtToDelete.category === 'water') setWater(prev => Math.max(0, prev - 1));
+    else if (thoughtToDelete.category === 'soil') setSoil(prev => Math.max(0, prev - 1));
+    else if (thoughtToDelete.category === 'concrete') setConcrete(prev => Math.max(0, prev - 1));
+    else if (thoughtToDelete.category === 'sun') setSun(prev => Math.max(0, prev - 1));
+    
+    // Remove from thoughts array
+    setThoughts(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const relabelThought = (index, newCategory) => {
+    const thoughtToRelabel = thoughts[index];
+    const oldCategory = thoughtToRelabel.category;
+    
+    // Remove from old meter
+    if (oldCategory === 'water') setWater(prev => Math.max(0, prev - 1));
+    else if (oldCategory === 'soil') setSoil(prev => Math.max(0, prev - 1));
+    else if (oldCategory === 'concrete') setConcrete(prev => Math.max(0, prev - 1));
+    else if (oldCategory === 'sun') setSun(prev => Math.max(0, prev - 1));
+    
+    // Add to new meter
+    if (newCategory === 'water') setWater(prev => prev + 1);
+    else if (newCategory === 'soil') setSoil(prev => prev + 1);
+    else if (newCategory === 'concrete') setConcrete(prev => prev + 1);
+    else if (newCategory === 'sun') setSun(prev => prev + 1);
+    
+    // Update thought category
+    setThoughts(prev => prev.map((thought, i) => 
+      i === index ? { ...thought, category: newCategory } : thought
+    ));
+  };
+
+  const resetGarden = () => {
+    setWater(0);
+    setSoil(0);
+    setConcrete(0);
+    setSun(0);
+    setThoughts([]);
+    setCurrentThought('');
+  };
+
+  const getPlantDisplay = () => {
+    const baseStyle = "text-6xl transition-all duration-1000 transform";
+    
+    switch (plantState) {
+      case 'seed': return <div className={`${baseStyle} opacity-50`}>🌰</div>;
+      case 'sprouting': return <div className={`${baseStyle} scale-110`}>🌱</div>;
+      case 'growing': return <div className={`${baseStyle} scale-125`}>🌿</div>;
+      case 'thriving': return <div className={`${baseStyle} scale-150 animate-pulse`}>🌳</div>;
+      case 'rotting': return <div className={`${baseStyle} scale-90 opacity-75`}>🍂</div>;
+      case 'barren': return <div className={`${baseStyle} scale-75 opacity-60`}>🏜️</div>;
+      case 'floating': return <div className={`${baseStyle} scale-75 opacity-30 animate-bounce`}>💭</div>;
+      case 'blocked': return <div className={`${baseStyle} scale-50 opacity-60`}>🧱</div>;
+      default: return <div className={`${baseStyle}`}>🌱</div>;
+    }
+  };
+
+  const getMeterColor = (value, type) => {
+    if (value === 0) return 'bg-gray-200';
+    switch (type) {
+      case 'water': return 'bg-blue-500';
+      case 'soil': return 'bg-amber-600';
+      case 'sun': return 'bg-yellow-500';
+      default: return 'bg-gray-400';
+    }
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto p-6 bg-gradient-to-b from-sky-100 to-green-100 min-h-screen">
+      <div className="flex gap-6">
+        {/* Main Garden Area */}
+        <div className="flex-1">
+          <div className="text-center mb-8">
+            <h1 className="text-3xl font-bold text-gray-800 mb-2">Psychological Balance Garden</h1>
+            <p className="text-gray-600">Align your emotions (water), actions (soil), and values (sun) to help your inner garden grow</p>
+          </div>
+
+          {/* Plant Display */}
+          <div className="text-center mb-8 bg-white/50 rounded-xl p-8 shadow-lg">
+            {getPlantDisplay()}
+          </div>
+
+          {/* Meters */}
+          <div className="grid grid-cols-4 gap-4 mb-8">
+            <div className="text-center">
+              <h3 className="font-semibold text-blue-700 mb-2">💧 Water (Emotions)</h3>
+              <div className="bg-gray-200 rounded-full h-4 mb-2">
+                <div 
+                  className={`h-full rounded-full transition-all duration-500 ${getMeterColor(water, 'water')}`}
+                  style={{ width: `${Math.min(water * 10, 100)}%` }}
+                ></div>
+              </div>
+              <span className="text-sm text-gray-600">{water}</span>
+            </div>
+            
+            <div className="text-center">
+              <h3 className="font-semibold text-green-700 mb-2">🌱 Compost (Positive Actions)</h3>
+              <div className="bg-gray-200 rounded-full h-4 mb-2">
+                <div 
+                  className={`h-full rounded-full transition-all duration-500 bg-green-500`}
+                  style={{ width: `${Math.min(soil * 10, 100)}%` }}
+                ></div>
+              </div>
+              <span className="text-sm text-gray-600">{soil}</span>
+            </div>
+
+            <div className="text-center">
+              <h3 className="font-semibold text-gray-700 mb-2">🧱 Concrete (Negative Actions)</h3>
+              <div className="bg-gray-200 rounded-full h-4 mb-2">
+                <div 
+                  className={`h-full rounded-full transition-all duration-500 bg-gray-600`}
+                  style={{ width: `${Math.min(concrete * 10, 100)}%` }}
+                ></div>
+              </div>
+              <span className="text-sm text-gray-600">{concrete}</span>
+            </div>
+            
+            <div className="text-center">
+              <h3 className="font-semibold text-yellow-600 mb-2">☀️ Sun (Values)</h3>
+              <div className="bg-gray-200 rounded-full h-4 mb-2">
+                <div 
+                  className={`h-full rounded-full transition-all duration-500 ${getMeterColor(sun, 'sun')}`}
+                  style={{ width: `${Math.min(sun * 10, 100)}%` }}
+                ></div>
+              </div>
+              <span className="text-sm text-gray-600">{sun}</span>
+            </div>
+          </div>
+
+          {/* Input Area */}
+          <div className="bg-white rounded-xl p-6 shadow-lg mb-6">
+            <h3 className="text-lg font-semibold mb-4">Share your thoughts:</h3>
+            <textarea
+              value={currentThought}
+              onChange={(e) => setCurrentThought(e.target.value)}
+              placeholder="What's on your mind? Type your thought here..."
+              className="w-full p-3 border border-gray-300 rounded-lg resize-none h-24 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+            
+            <div className="flex gap-2 mt-4">
+              <button
+                onClick={() => addThought('water')}
+                disabled={!currentThought.trim()}
+                className="flex-1 bg-blue-500 text-white py-2 px-3 rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+              >
+                💧 Water (Emotion)
+              </button>
+              <button
+                onClick={() => addThought('soil')}
+                disabled={!currentThought.trim()}
+                className="flex-1 bg-green-500 text-white py-2 px-3 rounded-lg hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+              >
+                🌱 Compost (+Action)
+              </button>
+              <button
+                onClick={() => addThought('concrete')}
+                disabled={!currentThought.trim()}
+                className="flex-1 bg-gray-600 text-white py-2 px-3 rounded-lg hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+              >
+                🧱 Concrete (-Action)
+              </button>
+              <button
+                onClick={() => addThought('sun')}
+                disabled={!currentThought.trim()}
+                className="flex-1 bg-yellow-500 text-white py-2 px-3 rounded-lg hover:bg-yellow-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+              >
+                ☀️ Sun (Values)
+              </button>
+            </div>
+          </div>
+
+          {/* Recent Thoughts */}
+          {thoughts.length > 0 && (
+            <div className="bg-white/70 rounded-xl p-6 shadow-lg mb-6">
+              <h3 className="text-lg font-semibold mb-4">Recent thoughts:</h3>
+              <div className="space-y-2">
+                {thoughts.map((thought, index) => (
+                  <div key={thought.timestamp} className="flex items-start gap-3 p-3 bg-white/50 rounded-lg">
+                    <span className="text-lg mt-0.5">
+                      {thought.category === 'water' ? '💧' : 
+                       thought.category === 'soil' ? '🌱' : 
+                       thought.category === 'concrete' ? '🧱' : '☀️'}
+                    </span>
+                    <span className="text-gray-700 flex-1">{thought.text}</span>
+                    <div className="flex gap-1 ml-2 flex-wrap">
+                      <button
+                        onClick={() => relabelThought(index, 'water')}
+                        className="px-2 py-1 rounded bg-blue-500 hover:bg-blue-600 text-white text-xs transition-colors"
+                        title="Relabel as Water (Emotion)"
+                      >
+                        W
+                      </button>
+                      <button
+                        onClick={() => relabelThought(index, 'soil')}
+                        className="px-2 py-1 rounded bg-green-500 hover:bg-green-600 text-white text-xs transition-colors"
+                        title="Relabel as Compost (Positive Action)"
+                      >
+                        C
+                      </button>
+                      <button
+                        onClick={() => relabelThought(index, 'concrete')}
+                        className="px-2 py-1 rounded bg-gray-600 hover:bg-gray-700 text-white text-xs transition-colors"
+                        title="Relabel as Concrete (Negative Action)"
+                      >
+                        N
+                      </button>
+                      <button
+                        onClick={() => relabelThought(index, 'sun')}
+                        className="px-2 py-1 rounded bg-yellow-500 hover:bg-yellow-600 text-white text-xs transition-colors"
+                        title="Relabel as Sun (Values)"
+                      >
+                        V
+                      </button>
+                      <button
+                        onClick={() => deleteThought(index)}
+                        className="px-2 py-1 rounded bg-red-500 hover:bg-red-600 text-white text-xs transition-colors"
+                        title="Delete thought"
+                      >
+                        DEL
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Reset Button */}
+          <div className="text-center">
+            <button
+              onClick={resetGarden}
+              className="bg-gray-500 text-white py-2 px-6 rounded-lg hover:bg-gray-600 transition-colors"
+            >
+              🔄 Reset Garden
+            </button>
+          </div>
+        </div>
+
+        {/* Action Prompts Sidebar */}
+        <div className="w-80">
+          <div className="bg-green-50 rounded-xl p-6 shadow-lg sticky top-6">
+            <h3 className="text-xl font-bold text-green-800 mb-4 flex items-center gap-2">
+              🌱 Compost
+            </h3>
+            <p className="text-sm text-green-700 mb-4">Your positive actions to take in real life:</p>
+            
+            {thoughts.filter(t => t.category === 'soil').length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                <p className="text-sm">No action prompts yet.</p>
+                <p className="text-xs mt-1">Add some positive action thoughts!</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {thoughts
+                  .filter(thought => thought.category === 'soil')
+                  .map((thought, index) => (
+                    <div key={thought.timestamp} className="bg-white rounded-lg p-3 border-l-4 border-green-500">
+                      <p className="text-gray-800 text-sm">{thought.text}</p>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default PsychologicalBalanceGame;
